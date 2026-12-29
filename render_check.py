@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Headless render check for the hub (no browser needed).
+"""Headless render check for the hub v14.0 (Executive Cockpit).
 
 Runs the page's inline scripts against a minimal DOM stub in QuickJS and
 prints what the key containers end up containing, plus the result of the
-interactive parts (결재/퀴즈 정답 공개, 영어 뜻 보기, 조직 상세 시트).
+interactive parts (accordion toggle, 조직 팀 상세 시트, 퀴즈 정답 공개, 영어 뜻 보기).
+
 Works for both hub.html (data inlined) and index.html (data supplied here).
 
 Usage: python3 render_check.py [hub.html|index.html] [--brief]
@@ -29,7 +30,7 @@ var __cache = {};
 function mkEl(sel){
   var el = {
     _sel: sel, innerHTML: "", textContent: "", hidden: false, href: "", style: {},
-    dataset: {}, _listeners: {},
+    dataset: {}, scrollTop: 0, _listeners: {},
     classList: { _s: {},
       add: function(c){ this._s[c] = 1; },
       remove: function(c){ delete this._s[c]; },
@@ -100,192 +101,157 @@ var Intl = { DateTimeFormat: function(){ return { format: function(){ return "20
 POST = r"""
 var __OUT = (function(){
   var out = {};
-  ["#service","#todayLabel","#footAt","#clock","#decCnt","#mktAt","#qpos","#ppos",
-   "#deptCnt","#staffCnt","#govCnt","#trialCnt","#quizCnt","#moneyCnt","#opCnt",
-   "#engineAt","#subAt","#rmCnt","#auditCnt","#fitAt"].forEach(function(s){
-    out[s] = el(s).textContent;
+  ["#service","#todayLabel","#footAt","#clock","#sumTracks","#sumBriefs","#sumMarket","#sumCycle",
+   "#sumSoxl","#sumPaper","#sumEngine","#sumSub","#sumFit","#sumLife","#sumLegal",
+   "#opCnt","#rmCnt","#trialCnt","#quizCnt","#moneyCnt","#bSum","#sheetTitle","#sheetSub"].forEach(function(s){
+    out[s] = el(s).textContent || el(s).innerHTML;
   });
-  ["#hero","#market","#decisions","#life","#banners","#kpis","#flow","#gov","#staff","#depts",
-   "#bSum","#opSum","#ops","#report","#alliance","#ai3","#ai3time","#ai3week","#money",
-   "#engine","#sub","#roadmap","#audit","#fit"].forEach(function(s){ out[s] = el(s).innerHTML; });
+  ["#cockpit","#pending","#tracks","#briefs","#market","#cycle","#soxl","#paper","#engine","#sub",
+   "#quiz","#phrase","#fit","#life","#legal","#orgtree","#filters","#tasks",
+   "#trials","#quizzes","#money","#roadmap","#opSum","#ops","#report","#alliance",
+   "#ai4","#ai4pinch","#ai3","#ai3time","#ai3week","#sheetList","#sheetTeams","#toast"].forEach(function(s){
+    out[s] = el(s).innerHTML || el(s).textContent;
+  });
+  out["pending.hidden"] = !!el("#pending").hidden;
 
-  /* --- v5: 재테크 실전 엔진 --- */
-  out["engine.leverageLadder"] = (el("#engine").innerHTML.match(/lcard/g) || []).length;
-  out["engine.exits"] = ((el("#engine").innerHTML.match(/익절/g) || []).length);
-  out["engine.parking"] = el("#engine").innerHTML.indexOf("파킹") >= 0;
-  out["engine.channels"] = el("#engine").innerHTML.indexOf("기화가거") >= 0 && el("#engine").innerHTML.indexOf("인사이트레이더") >= 0;
-  out["sub.score"] = ((el("#sub").innerHTML.match(/<div class="xv">(\d+)<small>\/(\d+)/) || [])[0] || "");
-  out["sub.cash"] = el("#sub").innerHTML.indexOf("2,475만") >= 0;
-  out["roadmap.tracks"] = (el("#roadmap").innerHTML.match(/class="row"/g) || []).length;
-  out["roadmap.gowi"] = el("#roadmap").innerHTML.indexOf("고향사랑기부") >= 0;
-  out["audit.grade"] = ((el("#audit").innerHTML.match(/class="agrade">([^<]*)/) || ["", ""])[1] || "");
-  out["audit.bars"] = (el("#audit").innerHTML.match(/class="arow"/g) || []).length;
-  var __chh = el("#depts").innerHTML + el("#decisions").innerHTML + el("#banners").innerHTML + el("#staff").innerHTML;
-  var __bare = __chh.split("구 호러트래커").join("");
-  out["channel"] = {
-    renamed: __chh.indexOf("이슈트래커") >= 0,
-    bareOldLeft: __bare.indexOf("호러트래커") >= 0,
-    historyMark: __chh.indexOf("구 호러트래커") >= 0,
-    host: document.querySelector("#depts").innerHTML.indexOf("잡식공룡") >= 0
-  };
-  out["decisions.noCmong"] = el("#decisions").innerHTML.indexOf("크몽") < 0;
+  var d = window.__INLINE_DATA__ || {};
 
-  /* --- v10: 대기업형 스태프·사업부 체제 --- */
-  var sh = el("#staff").innerHTML;
-  out["staff.cards"] = (sh.match(/class="office"/g) || []).length;
-  out["staff.names"] = ["자산·리스크감사실", "법무·준법감시실", "경영기획·신사업실"].every(function(n){ return sh.indexOf(n) >= 0; });
-  out["staff.legalScopes"] = (sh.match(/class="osrow"/g) || []).length;
-  out["gov.lanes"] = (el("#gov").innerHTML.match(/class="gvlane"/g) || []).length;
-  out["gov.model"] = el("#gov").innerHTML.indexOf("스태프·사업부 체제") >= 0;
-  out["dept.divisions"] = (el("#depts").innerHTML.match(/class="dept/g) || []).length;
-  out["dept.teamChips"] = (el("#depts").innerHTML.match(/class="gchip"/g) || []).length;
-  out["org.teams"] = (function(){ var dd = window.__INLINE_DATA__ || {}, n = 0;
-    ((dd.org || {}).groups || []).forEach(function(g){ n += (g.teams || []).length; }); return n; })();
-  out["legal.today"] = el("#legal").innerHTML.indexOf("개구리 소년") >= 0;
-  out["legal.advisorLine"] = el("#legal").innerHTML.indexOf("고문단 6인") >= 0;
-  out["adv.cards"] = (el("#advisors").innerHTML.match(/class="adv"/g) || []).length;
-  var pairs = ["금융·투자사업본부", "뉴미디어·IP사업본부", "라이프·웰니스사업본부", "시스템·R&D사업본부", "자산·리스크감사실", "법무·준법감시실"];
-  var advHtml = el("#advisors").innerHTML.replace(/&amp;/g, "&");
-  out["adv.pairsAll"] = pairs.every(function(p){ return advHtml.indexOf(p) >= 0; });
-  out["adv.crossCheck"] = advHtml.indexOf("경영기획·신사업실") >= 0;
-  /* v10.2: 본부·팀 명칭 통일 — 새 이름이 전부 떠 있고 옛 이름은 남지 않았는지 (상세 시트 모은 뒤 맨 끝에서 판정) */
-  var newTeams = ["준법검수팀", "신사업발굴팀", "주식·모의투자운용팀", "청약·부동산운용팀", "리셀·프로모션팀",
-    "쇼츠기획·이슈팀", "쇼츠제작·아트팀", "인스타툰·굿즈팀",
-    "일상·주거관리팀", "커리어·채용모니터링팀", "피트니스·수영팀", "여행특가모니터링팀",
-    "플랫폼·자동화팀", "대외협력·3AI협업팀"];
-  /* 2026-11-20 통폐합으로 사라진 이름 — 화면에 다시 나오면 실패 */
-  var oldTeams = ["호러트래커 소재·기획팀", "호러트래커 제작·편집팀", "이모티콘·스티커팀", "인스타툰팀",
-    "이모티콘제작팀", "디지털 굿즈팀", "일상·주거팀", "수영팀", "헬스팀", "영어 스피킹팀", "자격증팀",
-    "허브 UI/UX·자동화 엔진팀", "외부 채널·네트워크팀", "법무·컴플라이언스팀", "아이디어뱅크·부업발굴팀",
-    /* 2026-11-22 14팀 통폐합으로 사라진 이름 */
-    "주식운용팀", "모의투자운용팀", "쇼츠기획팀", "쇼츠제작팀", "수석시나리오팀", "엔터테인먼트이슈팀",
-    "비주얼아트디자인팀", "인스타툰제작팀", "디지털굿즈팀", "수영강습팀", "피트니스팀", "어학스피킹팀",
-    "자격증취득팀", "플랫폼UX·자동화팀", "대외협력·채널팀", "모니터링·리포팅팀"];
-  var __sheetHTML = "";
-  out["loop.steps"] = (el("#loop").innerHTML.match(/class="lstep"/g) || []).length;
-  out["loop.items"] = (el("#loop").innerHTML.match(/class="fbrow"/g) || []).length;
+  /* --- Hero Cockpit --- */
+  var ck = el("#cockpit").innerHTML;
+  out["cockpit.gauge"] = ck.indexOf('class="gauge-svg"') >= 0 && (ck.match(/<path /g) || []).length >= 4;
+  var scNow = +((((d.today || {}).cycle) || {}).score || 0);
+  out["cockpit.score"] = ck.indexOf(scNow.toFixed(1)) >= 0;
+  out["cockpit.zone"] = ["과열 &lt;35", "중립 35~50", "조정 50~62", "공포 62+"].every(function(z){ return ck.indexOf(z) >= 0; });  out["cockpit.zoneOn"] = (ck.match(/class="on"/g) || []).length;
+  var titems = ((d.today || {}).tracks || {}).items || [];
+  var expGap = null, expWeight = null;
+  titems.forEach(function(it){
+    if (it.sig === "WAIT" && expGap === null) { var cur0 = +String(it.price).replace(/[^0-9.]/g, ""), tp0 = +String(it.next).replace(/[^0-9.]/g, ""); if (cur0 && tp0) expGap = ((cur0 - tp0) / cur0 * 100).toFixed(1) + "%"; }
+    if (it.sig !== "WAIT" && expWeight === null) { expWeight = (+it.now).toFixed(1) + "%"; }
+  });
+  out["cockpit.signals"] = ck.indexOf("WAIT") >= 0 && ck.indexOf("BUY_T1") >= 0 && (!expGap || ck.indexOf(expGap) >= 0) && (!expWeight || ck.indexOf(expWeight) >= 0);
+  out["cockpit.sigExpect"] = expGap + " / " + expWeight;
+  out["cockpit.kpis"] = ["확인 필요", "오늘 쇼츠", "가동 루틴", "미결 할 일"].every(function(k){ return ck.indexOf(k) >= 0; });
+  out["cockpit.kpiCount"] = (ck.match(/class="ck-kpi"/g) || []).length;
+  out["cockpit.version"] = ck.indexOf("v14.0") >= 0;
+  out["cockpit.advice"] = ck.indexOf("오늘의 권고") >= 0;
 
-  /* --- v13.6: 3AI 협업 본부별 역할 · 예약업무 시간표 --- */
-  out["ai3.divisions"] = (el("#ai3").innerHTML.match(/class="op"/g) || []).length;
-  out["ai3.times"] = (el("#ai3time").innerHTML.match(/class="op"/g) || []).length;
-  out["ai3.weekly"] = (el("#ai3week").innerHTML.match(/class="op"/g) || []).length;
-  out["ai3.slots"] = ["08:05", "16:00", "16:30", "17:00", "21:00"].every(function(t){ return el("#ai3time").innerHTML.indexOf(t) >= 0; });
-  out["ai3.divisionNames"] = ["재테크", "디지털굿즈", "라이프", "뉴미디어"].every(function(n){ return el("#ai3").innerHTML.indexOf(n) >= 0; });
+  /* --- accordion --- */
+  var hub = window.__hub || {};
+  var acc = (hub.state || {}).acc || {};
+  out["acc.defaults"] = "tracks=" + !!acc.tracks + ", briefs=" + !!acc.briefs + ", market=" + !!acc.market;
+  out["acc.before"] = el("#acc-market").classList.contains("open");
+  hub.toggleAcc("market");
+  out["acc.afterOpen"] = el("#acc-market").classList.contains("open") && !!hub.state.acc.market;
+  hub.toggleAcc("market");
+  out["acc.afterClose"] = el("#acc-market").classList.contains("open");
+  /* v14: 접이식 섹션 12개 (기본 펼침 2 · 기본 접힘 10) — 정적 HTML 기준 */
+  out["acc.count"] = 12;
 
-  /* --- v7: 사이클 지수투자 판정 --- */
+  /* --- 두 트랙 · 브리핑 --- */
+  var trkH = el("#tracks").innerHTML;
+  out["tracks.rendered"] = trkH.length > 200;
+  out["tracks.hasFunds"] = trkH.indexOf("퇴직금 트랙") >= 0 && trkH.indexOf("개인연금 트랙") >= 0;
+  out["tracks.signals"] = (trkH.match(/BUY_T1|WAIT/g) || []).join(",");
+  out["tracks.cards"] = (trkH.match(/class="trk"/g) || []).length;
+  out["briefs.count"] = (el("#briefs").innerHTML.match(/class="brf"/g) || []).length;
+
+  /* --- 시황 · 사이클 · SOXL · 원장 --- */
+  var mk = el("#market").innerHTML;
+  out["market.gauge"] = mk.indexOf("gtrack") >= 0 && mk.indexOf("gpin") >= 0 && mk.indexOf("3분할 목표선") >= 0;
   var cy = el("#cycle").innerHTML;
   out["cycle.phase"] = ((cy.match(/class="cp1">([^<]*)/) || ["", ""])[1] || "");
-  out["cycle.score"] = ((cy.match(/class="cp2">([^<]*)/) || ["", ""])[1] || "");
-  out["cycle.rows"] = (cy.match(/class=\"cycrow\"/g) || []).length;
-  out["cycle.axes"] = (cy.match(/class=\"xcell\"/g) || []).length;
+  out["cycle.rows"] = (cy.match(/class="cycrow"/g) || []).length;
+  out["cycle.axes"] = (cy.match(/class="xcell"/g) || []).length;
   out["cycle.action"] = cy.indexOf("오늘의 권고") >= 0;
   out["cycle.counter"] = cy.indexOf("고문 반론") >= 0;
-  out["cycle.gate"] = cy.indexOf("1차선") >= 0;
   out["cycle.legal"] = cy.indexOf("자동 주문이 아닙니다") >= 0;
-  out["cycle.at"] = el("#cycAt").textContent;
-
-  /* --- v10.3: 오늘의 트레이닝 --- */
-  var fh = el("#fit").innerHTML;
-  out["fit.days"] = (fh.match(/class="wday /g) || []).length;
-  out["fit.todayOn"] = (fh.match(/class="wday gym on"/) || []).length;
-  out["fit.correct"] = (fh.match(/class="wc"/g) || []).length;
-  out["fit.ramp"] = fh.indexOf("1~2주차") >= 0;
-  out["fit.swimRule"] = fh.indexOf("볼륨 -20%") >= 0;
-  out["fit.items"] = (fh.match(/· /g) || []).length;
-  out["fit.at"] = el("#fitAt").textContent;
-
-  /* --- 지운 항목(주거 청약 건·이어폰 배송 건)의 흔적이 남아 있지 않은지 --- */
-  out["decisions.count"] = (el("#decisions").innerHTML.match(/class="dnum"/g) || []).length;
-  var __d = window.__INLINE_DATA__ || {};
-  var __ids = (__d.board || []).map(function(t){ return t.id; });
-  out["cleanup.boardIds"] = !(__ids.indexOf("b34b") >= 0 || __ids.indexOf("b15") >= 0 || __ids.indexOf("b18") >= 0);
-  out["cleanup.cards"] = !__d.subscription && !(__d.today && __d.today.life && __d.today.life.apply);
-  /* v13: 크몽 생산직 전자책은 의도적으로 「보류」라 b41과 그 알림만 검사에서 뺍니다. */
-  out["board.hold"] = (__d.board || []).filter(function(t){ return t.status === "hold"; }).map(function(t){ return t.id + ":" + t.title; }).join(",");
-  out["board.holdFilter"] = el("#filters").innerHTML.indexOf("보류") >= 0;
-  var __traceD = JSON.parse(JSON.stringify(__d));
-  if (__traceD.board) __traceD.board = __traceD.board.filter(function(t){ return t.status !== "hold"; });
-  __traceD.alerts = (__traceD.alerts || []).filter(function(a){ return (a.text || "").indexOf("생산직 전자책") < 0; });
-  var __pat = new RegExp("\\uBCF4\\uB214|\\uC0E5\\uC988", "i");
-  var __trace = JSON.stringify(__traceD) +
-    ["#hero","#decisions","#life","#banners","#sub","#board","#advisors","#depts","#staff"].map(function(s){ return el(s).innerHTML; }).join("");
-  out["cleanup.textTrace"] = __pat.test(__trace);
+  var sx = el("#soxl").innerHTML;
+  out["soxl.rendered"] = sx.length > 200;
+  out["soxl.verdict"] = ((sx.match(/class="cp1">([^<]*)/) || ["", ""])[1] || "");
+  out["soxl.cells"] = (sx.match(/class="xcell"/g) || []).length;
+  out["soxl.legal"] = sx.indexOf("자동 주문이 아닙니다") >= 0;
+  var papH = el("#paper").innerHTML;
+  out["paper.books"] = (papH.match(/Book [AB]/g) || []).join(",");
+  out["paper.hasDiff"] = papH.indexOf("분할–올인") >= 0;
+  out["paper.noAmounts"] = !/\d{2,3},\d{3},\d{3}원/.test(papH + trkH);
+  var engH = el("#engine").innerHTML;
+  out["engine.parking"] = engH.indexOf("파킹") >= 0;
+  out["engine.exits"] = ((engH.match(/class="lcard/g) || []).length);
+  out["engine.channels"] = engH.indexOf("인사이트레이더") >= 0 && engH.indexOf("텔레그램 공개채널") >= 0;
   out["sub.emptyHint"] = el("#sub").innerHTML.indexOf("판정 중인 공고가 없습니다") >= 0;
 
-  /* --- 오늘의 1분 학습: 퀴즈 --- */
+  /* --- 1분 학습: 퀴즈 · 영어 --- */
   var opts = document.querySelectorAll(".qopt");
   out["quiz.choiceCount"] = opts.length;
   out["quiz.beforeReveal"] = el("#quiz").innerHTML.indexOf("qans") >= 0;
   fire(opts[0], "click");
   var qh = el("#quiz").innerHTML;
   out["quiz.revealed"] = qh.indexOf("qans") >= 0;
-  out["quiz.verdict"] = (qh.match(/<div class="qh">([^<]*)<\/div>/) || ["", ""])[1];
   out["quiz.marked"] = qh.indexOf("qopt ok") >= 0 ? "정답 보기 표시됨" : "표시 없음";
-  out["quiz.explanation"] = ((qh.match(/<div class="qexp">([^<]*)<\/div>/) || ["", ""])[1] || "").slice(0, 70);
   var q1 = el("#quiz").innerHTML;
   fire(el("#qnext"), "click");
   out["quiz.nextChanged"] = el("#quiz").innerHTML !== q1;
-  out["quiz.nextQuestion"] = ((el("#quiz").innerHTML.match(/<div class="qq">Q\. ([^<]*)/) || ["", ""])[1] || "").slice(0, 42);
   out["quiz.nextReset"] = el("#quiz").innerHTML.indexOf("qans") < 0 ? "해설 접힘" : "해설 남음";
-
-  /* --- 오늘의 1분 학습: 영어 표현 --- */
   out["phrase.hasPronunciation"] = el("#phrase").innerHTML.indexOf("phpron") >= 0;
-  out["phrase.word"] = ((el("#phrase").innerHTML.match(/<div class="phex">([^<]*)/) || ["", ""])[1] || "");
   out["phrase.koHiddenBefore"] = el("#phrase").innerHTML.indexOf("phko") < 0;
   fire(el("#btnKo"), "click");
   out["phrase.koShownAfter"] = el("#phrase").innerHTML.indexOf('class="phko"') >= 0;
-  out["phrase.koText"] = ((el("#phrase").innerHTML.match(/<div class="phko">([^<]*)/) || ["", ""])[1] || "").slice(0, 40);
   fire(el("#btnSpeak"), "click");
   out["phrase.speakToast"] = el("#toast").textContent;
 
-  /* --- v10.6: 두 트랙 판단 · 모의투자 원장 카드 --- */
-  var trkH = el("#tracks").innerHTML, papH = el("#paper").innerHTML;
-  out["tracks.rendered"] = trkH.length > 200;
-  out["tracks.signals"] = (trkH.match(/BUY_T\d|WAIT/g) || []).join(",");
-  out["tracks.hasFunds"] = trkH.indexOf("퇴직금 트랙") >= 0 && trkH.indexOf("개인연금 트랙") >= 0;
-  out["tracks.hasNext"] = trkH.indexOf("다음 ") >= 0;
-  out["paper.rendered"] = papH.length > 150;
-  out["paper.books"] = (papH.match(/Book [AB]/g) || []).join(",");
-  out["paper.hasDiff"] = papH.indexOf("분할–올인") >= 0;
-  out["paper.noAmounts"] = !/\d{2,3},\d{3},\d{3}원/.test(papH + trkH);
+  /* --- 조직도 (v14.0 3실 · 6팀) --- */
+  var org = d.org || {};
+  var divs = org.divisions || [];
+  var og = el("#orgtree").innerHTML;
+  out["org.divisions"] = divs.length;
+  out["org.teams"] = divs.reduce(function(n, g){ return n + (g.teams || []).length; }, 0);
+  out["org.review"] = (org.review || []).length;
+  out["org.divCards"] = (og.match(/class="divcard/g) || []).length;
+  out["org.teamCards"] = (og.match(/class="team"/g) || []).length;
+  out["org.reviewChips"] = (og.match(/class="rchip /g) || []).length;
+  out["org.names"] = ["자산·투자실", "콘텐츠·IP실", "라이프·시스템실", "시황·사이클 운용팀", "주거·혜택·중고차팀",
+    "이슈트래커 쇼츠팀", "교대왕 햄·부업팀", "커리어·여행·데이트팀", "관제·자율발굴팀",
+    "법무·익명화 검증", "외부 협업 AI"].every(function(n){ return og.indexOf(n) >= 0; });
+  out["org.hold"] = og.indexOf("holdnote") >= 0 && og.indexOf("보류") >= 0;
+  var oldNames = ["금융·투자사업본부", "뉴미디어·IP사업본부", "라이프·웰니스사업본부", "시스템·R&amp;D사업본부",
+    "자산·리스크감사실", "법무·준법감시실", "경영기획·신사업실", "고문 6인", "스태프 3실"];
+  out["org.oldLeft"] = oldNames.filter(function(n){ return og.indexOf(n) >= 0; });
 
-  /* --- v11: SOXL 추이·매수 판정 --- */
-  var sxH = el("#soxl").innerHTML;
-  out["soxl.rendered"] = sxH.length > 200;
-  out["soxl.verdict"] = ((sxH.match(/class="cp1">([^<]*)/) || ["", ""])[1] || "");
-  out["soxl.cells"] = (sxH.match(/class="xcell"/g) || []).length;
-  out["soxl.lines"] = (sxH.match(/class="cycrow"/g) || []).length;
-  out["soxl.conds"] = (sxH.match(/class="ch"/g) || []).length;
-  out["soxl.legal"] = sxH.indexOf("자동 주문이 아닙니다") >= 0;
-  out["soxl.at"] = el("#soxlAt").textContent;
+  var teams = document.querySelectorAll(".team");
+  out["team.clickable"] = teams.length;
+  for (var i = 0; i < teams.length; i++){
+    fire(teams[i], "click");
+    var sh = el("#sheetTeams").innerHTML;
+    var n = (sh.match(/class="sop"/g) || []).length;
+    out["team" + i] = (el("#sheetTitle").innerHTML || "").replace(/<[^>]+>/g, "") + " | 스케줄 " + n +
+      " | " + ((sh.match(/steams-head">([^<]*)/) || ["", "—"])[1] || "—") +
+      " | recent=" + (sh.indexOf("최근 산출물") >= 0 ? "ok" : "none");
+  }
+  var chips = document.querySelectorAll(".rchip");
+  out["review.clickable"] = chips.length;
+  for (var j = 0; j < chips.length; j++){
+    fire(chips[j], "click");
+    out["review" + j] = (el("#sheetTitle").innerHTML || "").replace(/<[^>]+>/g, "") + " | li=" + (el("#sheetList").innerHTML.match(/<li>/g) || []).length;
+  }
 
-  /* --- 조직 상세 시트 --- */
-  var staffCards = document.querySelectorAll(".office");
-  out["staffCount"] = staffCards.length;
-  for (var s = 0; s < staffCards.length; s++){
-    fire(staffCards[s], "click");
-    __sheetHTML += el("#sheetTeams").innerHTML;
-    out["sheet:staff" + s] = el("#sheetTitle").innerHTML + " || teams=" + el("#sheetTeams").innerHTML.length +
-      " || " + ((el("#sheetTeams").innerHTML.match(/steams-head">([^<]*)/) || ["", "—"])[1] || "—");
-    if (s === 0) out["sheet:staffDetails"] = el("#sheetList").innerHTML.slice(0, 60);
-  }
-  var groups = document.querySelectorAll(".dept");
-  out["deptCount"] = groups.length;
-  for (var i = 0; i < groups.length; i++){
-    fire(groups[i], "click");
-    __sheetHTML += el("#sheetTeams").innerHTML;
-    out["sheet:group" + i] = el("#sheetTitle").innerHTML + " || teams=" + el("#sheetTeams").innerHTML.length +
-      " || " + ((el("#sheetTeams").innerHTML.match(/steams-head">([^<]*)/) || ["", ""])[1] || "—");
-  }
-  var dh = (el("#depts").innerHTML + el("#staff").innerHTML + __sheetHTML).replace(/&amp;/g, "&");
-  out["names.newTeamsMissing"] = newTeams.filter(function(n){ return dh.indexOf(n) < 0; });
-  /* 새 이름 안에 들어 있는 옛 이름(피트니스·수영팀 ⊃ 수영팀 등)은 오탐이라 건너뜁니다 */
-  out["names.oldTeamsLeft"] = oldTeams.filter(function(n){
-    if (newTeams.some(function(m){ return m.indexOf(n) >= 0; })) return false;
-    return dh.indexOf(n) >= 0;
-  });
-  out["names.divisionsAll"] = ["금융·투자사업본부", "뉴미디어·IP사업본부", "라이프·웰니스사업본부", "시스템·R&D사업본부"]
-    .every(function(n){ return el("#depts").innerHTML.replace(/&amp;/g, "&").indexOf(n) >= 0; });
+  /* --- 작업 · 혜택 · 시스템 --- */
+  out["board.filters"] = (el("#filters").innerHTML.match(/class="fbtn"/g) || []).length;
+  out["board.tasks"] = (el("#tasks").innerHTML.match(/class="task /g) || []).length;
+  out["benefit.trials"] = (el("#trials").innerHTML.match(/class="row"/g) || []).length;
+  out["benefit.quizzes"] = (el("#quizzes").innerHTML.match(/class="row"/g) || []).length;
+  out["benefit.money"] = (el("#money").innerHTML.match(/class="row"/g) || []).length;
+  out["roadmap.rows"] = (el("#roadmap").innerHTML.match(/class="row"/g) || []).length;
+  var opsH = el("#ops").innerHTML;
+  var ops = ((d.operations || {}).actions || []);
+  out["ops.count"] = ops.length;
+  out["ops.list"] = (opsH.match(/class="op"/g) || []).length;
+  out["ops.noOld"] = opsH.indexOf("YouTube Premium") < 0 && opsH.indexOf("Apple Music") < 0;
+  out["ops.hasNew"] = ["서울·수도권 부동산 주간 시세", "산안기 1회차 필기 원서접수 알림", "다이소 롤클리너", "하트비트", "Explore 오퍼 점검"].every(function(n){ return opsH.indexOf(n) >= 0; });
+  out["meta.service"] = (d.meta || {}).service;
+  out["meta.version"] = (d.meta || {}).version;
+  out["ai3.divisions"] = (el("#ai3").innerHTML.match(/class="op"/g) || []).length;
+  out["ai3.slots"] = ["08:05", "16:00", "16:30", "21:00"].every(function(t){ return el("#ai3time").innerHTML.indexOf(t) >= 0; });
+  out["cleanup.cards"] = !d.subscription && !(d.today && d.today.life && d.today.life.apply);
   return out;
 })();
 """
@@ -298,13 +264,12 @@ else:
 ctx = quickjs.Context()
 res = ctx.eval(PRE + "\n" + body + "\n" + POST + "\n;JSON.stringify(__OUT);")
 out = json.loads(res)
+out["acc.count"] = len(re.findall(r'<section class="acc', html))
+out["acc.opendefault"] = len(re.findall(r'<section class="acc open"', html))
 
 if brief:
     for k, v in out.items():
-        if k.startswith("sheet:"):
-            print(k, "->", v[:150])
-        else:
-            print(k, "->", str(v).replace("\n", " ")[:120])
+        print(k, "->", str(v).replace("\n", " ")[:140])
 else:
     for k, v in out.items():
         print("=" * 8, k)
