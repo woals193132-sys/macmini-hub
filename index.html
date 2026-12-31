@@ -689,27 +689,6 @@
         <div class="acc-b"><div class="acc-in"><div class="mbody" id="sub"></div></div></div>
       </section>
 
-      <section class="acc" id="acc-study">
-        <button class="acc-h" type="button" data-acc="study" aria-expanded="false">
-          <span class="aico">📚</span>
-          <span class="atxt"><span class="atitle">오늘의 1분 학습</span><span class="asum" id="sumStudy">산안기 1문제 · 영어 1표현</span></span>
-          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
-        <div class="acc-b"><div class="acc-in"><div class="mbody">
-          <div id="quiz"></div>
-          <div class="quizfoot">
-            <button class="ghost" id="qnext" type="button">다른 문제 →</button>
-            <span class="qpos" id="qpos"></span>
-          </div>
-          <div class="hsep"></div>
-          <div id="phrase"></div>
-          <div class="quizfoot">
-            <button class="ghost" id="pnext" type="button">다른 표현 →</button>
-            <span class="qpos" id="ppos"></span>
-          </div>
-        </div></div></div>
-      </section>
-
       <section class="acc" id="acc-fit">
         <button class="acc-h" type="button" data-acc="fit" aria-expanded="false">
           <span class="aico">🏋️</span>
@@ -1257,90 +1236,6 @@
       '<div class="hint"><b>' + (rej ? "반려" : "판정") + '</b> · ' + esc(s.note ? s.note + " " : "") + esc(s.verdict) + ' ' + esc(ca.note) + '</div>';
   }
 
-  /* ---------- 1분 학습 ---------- */
-  function renderStudy(){
-    var st = (DATA.today || {}).study;
-    if (!st) return;
-    var bank = st.quiz || [];
-    if (bank.length){
-      if (state.quiz.i < 0) state.quiz.i = dayIndex(bank.length);
-      state.quiz.i = ((state.quiz.i % bank.length) + bank.length) % bank.length;
-      var q = bank[state.quiz.i];
-      var answered = state.quiz.at >= 0;
-      var opts = q.opts.map(function(o, i){
-        var cls = "qopt";
-        if (answered){
-          if (i === q.ans) cls += " ok";
-          else if (i === state.quiz.at) cls += " no";
-          else cls += " dim";
-        }
-        return '<button class="' + cls + '" type="button" data-i="' + i + '"><span class="qnum">' + MARKS[i] + '</span><span>' + esc(o) + '</span></button>';
-      }).join("");
-      var verdict = state.quiz.at === q.ans ? "정답입니다 ✅" : "정답은 " + MARKS[q.ans];
-      $("#quiz").innerHTML =
-        '<div class="qtag">' + esc(q.tag) + '</div>' +
-        '<div class="qq">Q. ' + esc(q.q) + '</div>' +
-        '<div class="qopts">' + opts + '</div>' +
-        (answered
-          ? '<div class="qans ' + (state.quiz.at === q.ans ? "good" : "bad") + '"><div class="qh">' + verdict + '</div><div class="qexp">' + esc(q.exp) + '</div></div>'
-          : '');
-      $("#qpos").textContent = (state.quiz.i + 1) + " / " + bank.length + (answered ? " · 해설 열림" : " · 답을 골라 보세요");
-      Array.prototype.forEach.call(document.querySelectorAll(".qopt"), function(b){
-        on(b, "click", function(){
-          if (state.quiz.at >= 0) return;
-          state.quiz.at = +b.dataset.i;
-          renderStudy();
-        });
-      });
-    }
-
-    var pb = st.phrases || [];
-    if (pb.length){
-      if (state.phrase.i < 0) state.phrase.i = dayIndex(pb.length, 3);
-      state.phrase.i = ((state.phrase.i % pb.length) + pb.length) % pb.length;
-      var p = pb[state.phrase.i];
-      $("#phrase").innerHTML =
-        '<div class="phtop"><div class="phex">' + esc(p.en) + '</div><button class="speak" id="btnSpeak" type="button" aria-label="발음 듣기" title="발음 듣기">🔊</button></div>' +
-        '<div class="qtag" style="margin-top:6px">' + esc(p.tag) + '</div>' +
-        '<div class="phpron">' + esc(p.pron) + '</div>' +
-        '<div class="phmean">' + esc(p.mean) + '</div>' +
-        '<div class="phex2">' + esc(p.ex) + '</div>' +
-        '<button class="ghost" id="btnKo" type="button" style="margin-top:9px">' + (state.phrase.ko ? '한글 뜻 접기' : '한글 뜻 보기') + '</button>' +
-        (state.phrase.ko ? '<div class="phko">' + esc(p.exKo) + '</div>' : '');
-      $("#ppos").textContent = (state.phrase.i + 1) + " / " + pb.length;
-      on($("#btnKo"), "click", function(){
-        state.phrase.ko = !state.phrase.ko;
-        renderStudy();
-      });
-      on($("#btnSpeak"), "click", function(){
-        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance){
-          toast("이 브라우저는 음성 재생을 지원하지 않아요");
-          return;
-        }
-        try {
-          window.speechSynthesis.cancel();
-          var u = new window.SpeechSynthesisUtterance(p.en);
-          u.lang = "en-US"; u.rate = 0.92;
-          window.speechSynthesis.speak(u);
-        } catch(e){ toast("음성을 재생하지 못했어요"); }
-      });
-    }
-  }
-  on($("#qnext"), "click", function(){
-    var bank = ((DATA.today || {}).study || {}).quiz || [];
-    if (!bank.length) return;
-    state.quiz.i = (state.quiz.i + 1) % bank.length;
-    state.quiz.at = -1;
-    renderStudy();
-  });
-  on($("#pnext"), "click", function(){
-    var pb = ((DATA.today || {}).study || {}).phrases || [];
-    if (!pb.length) return;
-    state.phrase.i = (state.phrase.i + 1) % pb.length;
-    state.phrase.ko = false;
-    renderStudy();
-  });
-
   /* ---------- 주거·라이프 · 트레이닝 · 법무 ---------- */
   function renderLegalCheck(t){
     var l = (t.life || {}).legal;
@@ -1708,7 +1603,6 @@
     renderPaper(d.today);
     renderEngine(d.today);
     renderSub(d);
-    renderStudy();
     renderFit(d.today);
     renderLife(d.today);
     renderLegalCheck(d.today);
